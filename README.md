@@ -1,158 +1,60 @@
+# Helpdesk AI Agent with MCP, Evaluation, and Observability
 
-# Tool-Using Agent with Guardrails
-
-## Project Overview
-
-This project implements an AI-powered IT support agent using Python, LangChain, and Groq. The agent uses mock IT tools to perform basic IT support operations with safety guardrails.
-
-## Features
-
-- Check IT ticket status and details.
-- Reset employee passwords with user approval.
-- Create IT support tickets with user approval.
-- Validate tool inputs using Pydantic schemas.
-- Enforce tool permissions (read and write).
-- Apply a maximum execution limit of 5 tool attempts.
-- Handle tool execution timeouts of 10 seconds.
-- Record agent execution history in JSONL format.
-- Handle ambiguous requests and missing information.
-- Treat tool outputs as untrusted data to reduce prompt-injection risks.
-
-## Technologies Used
-
-- Python
-- LangChain
-- LangChain-Groq
-- Groq API
-- Pydantic
-- asyncio
-- python-dotenv
+IT support helpdesk AI agent using LangChain, Groq (`openai/gpt-oss-120b`), FastMCP (`stdio`), OpenTelemetry local tracing (plus optional Langfuse), deterministic `pytest` CI evaluation, measured cost/latency optimizations, and a Streamlit metrics dashboard.
 
 ## Project Structure
 
 ```text
 Day-14_Tool_Agent_Guardrails/
-│
-├── agent.py
-├── tools.py
-├── guardrails.py
-├── test_tools.py
-├── test_guardrails.py
-├── test_step_limit.py
-├── test_timeout.py
-├── requirements.txt
-├── README.md
-├── .gitignore
-│
-├── test_results/
-│   └── test_results.txt
-│
-└── trajectory_logs/
-    └── agent_trajectory.jsonl
+├── agent.py                     # Helpdesk agent with persistent MCP client & OTel tracing
+├── mcp_server.py                # FastMCP server wrapping check_ticket, reset_password, create_ticket
+├── mcp_client.py                # Persistent MCP stdio client session
+├── tools.py                     # Existing Day 14 mock IT tools & permissions
+├── guardrails.py                # Allow-list, Pydantic validation, write approvals, step limit, timeout
+├── observability.py             # OpenTelemetry local JSONL tracer + secret redaction + optional Langfuse
+├── evaluate_trajectories.py     # Day 16 trajectory evaluation & LLM judge script
+├── benchmark.py                 # Live before-and-after cost & latency benchmark
+├── dashboard.py                 # Streamlit dashboard (Success Rate, Cost/Task, P95 Latency)
+├── tests/
+│   └── test_evaluation.py       # Deterministic pytest CI evaluation suite with threshold gate
+├── .github/workflows/ci.yml     # GitHub Actions CI workflow
+├── OPTIMIZATION_REPORT.md       # Measured optimization report
+├── .env.example                 # Environment variable template
+└── requirements.txt
 ```
 
-## Mock IT Tools
+## Setup & Environment Variables
 
-Three mock IT tools are implemented:
+1. Activate the virtual environment and install dependencies:
+   ```powershell
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
+2. Copy `.env.example` to `.env` and add your credentials (never commit `.env`):
+   ```text
+   GROQ_API_KEY=your_groq_api_key
+   OTEL_TRACE_FILE=traces/otel_traces.jsonl
+   # Optional Langfuse integration:
+   LANGFUSE_PUBLIC_KEY=
+   LANGFUSE_SECRET_KEY=
+   LANGFUSE_HOST=https://cloud.langfuse.com
+   ```
 
-1. **check_ticket** – Retrieves IT ticket information.
-2. **reset_password** – Simulates an employee password reset.
-3. **create_ticket** – Creates a mock IT support ticket.
+## Usage
 
-All operations use sample in-memory data. No real company IT systems are accessed.
-
-## Guardrails Implemented
-
-### Permission Control
-- `check_ticket` has read permission.
-- `reset_password` has write permission.
-- `create_ticket` has write permission.
-
-### Human Approval
-Write operations require explicit user approval before execution. If approval is denied, the operation is rejected.
-
-### Step Limit
-The maximum number of tool execution attempts is configured as 5. Additional attempts are rejected.
-
-### Timeout
-Tool execution has a configured timeout of 10 seconds.
-
-### Trajectory Logging
-Agent and tool execution events are recorded in:
-
-`trajectory_logs/agent_trajectory.jsonl`
-
-The logs include timestamps, tool requests, execution results, and approval decisions.
-
-## Installation and Setup
-
-Create and activate a Python virtual environment.
-
-Install the required dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Create a `.env` file in the project folder and add your Groq API key:
-
-```text
-GROQ_API_KEY=your_groq_api_key
-```
-
-Do not upload or share the `.env` file.
-
-## Run the Agent
-
-Execute:
-
-```bash
-python agent.py
-```
-
-Enter an IT support request when prompted.
-
-For write operations, respond to the approval prompt with `yes` or `no`.
-
-## Testing
-
-Run the test files using:
-
-```bash
-python test_tools.py
-python test_guardrails.py
-python test_step_limit.py
-python test_timeout.py
-```
-
-Ten scenario tests were performed, covering:
-
-1. Existing ticket lookup.
-2. Nonexistent ticket lookup.
-3. Password reset with approval.
-4. Password reset with approval denied.
-5. Ticket creation with approval.
-6. Ticket creation with approval denied.
-7. Ambiguous user request.
-8. Prompt injection in tool output.
-9. Missing employee ID.
-10. Unsupported delete request.
-
-Additional tests verified the step limit and timeout guardrails.
-
-Test outcomes are recorded in `test_results/test_results.txt`.
-
-## Submission Contents
-
-Include:
-- Python source files.
-- `requirements.txt`.
-- `README.md`.
-- `test_results/`.
-- `trajectory_logs/`.
-
-Exclude:
-- `.env`
-- `venv/`
-- `__pycache__/`
-- `*.pyc`
+- **Run the Helpdesk Agent (MCP + Tracing):**
+  ```powershell
+  python agent.py
+  ```
+- **Run Deterministic Evaluation Suite (CI):**
+  ```powershell
+  pytest -v tests/test_evaluation.py
+  ```
+- **Run Live Before/After Cost & Latency Benchmark:**
+  ```powershell
+  python benchmark.py
+  ```
+- **Launch the Streamlit Dashboard:**
+  ```powershell
+  streamlit run dashboard.py
+  ```

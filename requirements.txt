@@ -4,3 +4,10 @@ langchain-groq
 langchain-core
 python-dotenv
 pydantic
+mcp
+opentelemetry-api
+opentelemetry-sdk
+langfuse
+pytest
+pytest-asyncio
+streamlit
